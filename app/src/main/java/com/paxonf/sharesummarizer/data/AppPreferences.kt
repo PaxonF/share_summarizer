@@ -18,7 +18,7 @@ class AppPreferences(private val context: Context) {
         set(value) = preferences.edit { putInt(KEY_SUMMARY_LENGTH, value) }
 
     var selectedModel: String
-        get() = preferences.getString(KEY_SELECTED_MODEL, "gemini-2.5-flash-lite") ?: "gemini-2.5-flash-lite"
+        get() = preferences.getString(KEY_SELECTED_MODEL, "gemini-1.5-flash") ?: "gemini-1.5-flash"
         set(value) = preferences.edit { putString(KEY_SELECTED_MODEL, value) }
 
     var summaryPrompt: String
@@ -39,6 +39,10 @@ class AppPreferences(private val context: Context) {
         get() = preferences.getFloat(KEY_BOTTOM_SHEET_TEXT_SIZE_MULTIPLIER, 1.0f)
         set(value) = preferences.edit { putFloat(KEY_BOTTOM_SHEET_TEXT_SIZE_MULTIPLIER, value) }
 
+    var hasCompletedOnboarding: Boolean
+        get() = preferences.getBoolean(KEY_HAS_COMPLETED_ONBOARDING, false)
+        set(value) = preferences.edit { putBoolean(KEY_HAS_COMPLETED_ONBOARDING, value) }
+
     companion object {
         private const val PREFERENCES_NAME = "sumifai_prefs"
         private const val KEY_API_KEY = "api_key"
@@ -49,5 +53,6 @@ class AppPreferences(private val context: Context) {
         private const val KEY_CUSTOM_BOTTOM_SHEET_COLOR = "custom_bottom_sheet_color"
         private const val KEY_BOTTOM_SHEET_TEXT_SIZE_MULTIPLIER =
                 "bottom_sheet_text_size_multiplier"
+        private const val KEY_HAS_COMPLETED_ONBOARDING = "has_completed_onboarding"
     }
 }

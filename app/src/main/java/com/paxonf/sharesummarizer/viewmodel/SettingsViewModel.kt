@@ -34,11 +34,8 @@ class SettingsViewModel(private val appPreferences: AppPreferences, private val 
     // Map of model IDs to display names
     val availableModels =
             mapOf(
-                    "gemini-2.5-flash" to "Gemini 2.5 Flash",
-                    "gemini-2.5-flash-lite" to "Gemini 2.5 Flash Lite",
-                    "gemini-2.5-pro" to "Gemini 2.5 Pro",
-                    "gemini-2.5-flash-preview-09-2025" to "Gemini 2.5 Flash (Preview)",
-                    "gemini-2.5-flash-lite-preview-09-2025" to "Gemini 2.5 Flash Lite (Preview)",
+                    "gemini-1.5-flash" to "Gemini 1.5 Flash",
+                    "gemini-1.5-pro" to "Gemini 1.5 Pro",
             )
 
     val summaryPrompt: String
@@ -52,6 +49,9 @@ class SettingsViewModel(private val appPreferences: AppPreferences, private val 
 
     val bottomSheetTextSizeMultiplier: Float
         get() = appPreferences.bottomSheetTextSizeMultiplier
+
+    val hasCompletedOnboarding: Boolean
+        get() = appPreferences.hasCompletedOnboarding
 
     fun getDefaultPrompt(): String {
         return Constants.DEFAULT_SUMMARY_PROMPT
@@ -83,6 +83,10 @@ class SettingsViewModel(private val appPreferences: AppPreferences, private val 
 
     fun saveBottomSheetTextSizeMultiplier(multiplier: Float) {
         appPreferences.bottomSheetTextSizeMultiplier = multiplier
+    }
+
+    fun saveHasCompletedOnboarding(hasCompleted: Boolean) {
+        appPreferences.hasCompletedOnboarding = hasCompleted
     }
 
     fun generatePreviewSummary(articleUrl: String) {

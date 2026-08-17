@@ -11,8 +11,8 @@ android {
         applicationId = "com.paxonf.sharesummarizer"
         minSdk = 26 // Material 3 recommends API 21+, some features might need higher
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.6-alpha"
+        versionCode = 7
+        versionName = "1.7-alpha"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -103,5 +103,6 @@ dependencies {
     implementation("org.jsoup:jsoup:1.15.3")
     implementation("net.dankito.readability4j:readability4j:1.0.8")
 
+    implementation("androidx.navigation:navigation-compose:2.7.7")
     implementation("com.github.jeziellago:compose-markdown:0.4.0")
 }
