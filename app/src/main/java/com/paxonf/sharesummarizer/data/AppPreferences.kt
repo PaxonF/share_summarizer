@@ -18,7 +18,12 @@ class AppPreferences(private val context: Context) {
         set(value) = preferences.edit { putInt(KEY_SUMMARY_LENGTH, value) }
 
     var selectedModel: String
-        get() = preferences.getString(KEY_SELECTED_MODEL, "gemini-1.5-flash") ?: "gemini-1.5-flash"
+        get() {
+            val stored = preferences.getString(KEY_SELECTED_MODEL, "gemini-3.7-flash") ?: "gemini-3.7-flash"
+            // Migration and compatibility check
+            val compatibleModels = listOf("gemini-3.7-flash", "gemini-3.5-flash-lite", "gemini-3.1-pro-preview")
+            return if (stored in compatibleModels) stored else "gemini-3.7-flash"
+        }
         set(value) = preferences.edit { putString(KEY_SELECTED_MODEL, value) }
 
     var summaryPrompt: String
@@ -43,11 +48,16 @@ class AppPreferences(private val context: Context) {
         get() = preferences.getBoolean(KEY_HAS_COMPLETED_ONBOARDING, false)
         set(value) = preferences.edit { putBoolean(KEY_HAS_COMPLETED_ONBOARDING, value) }
 
+    var customModelString: String
+        get() = preferences.getString(KEY_CUSTOM_MODEL_STRING, "") ?: ""
+        set(value) = preferences.edit { putString(KEY_CUSTOM_MODEL_STRING, value) }
+
     companion object {
         private const val PREFERENCES_NAME = "sumifai_prefs"
         private const val KEY_API_KEY = "api_key"
         private const val KEY_SUMMARY_LENGTH = "summary_length"
         private const val KEY_SELECTED_MODEL = "selected_model"
+        private const val KEY_CUSTOM_MODEL_STRING = "custom_model_string"
         private const val KEY_SUMMARY_PROMPT = "summary_prompt"
         private const val KEY_BOTTOM_SHEET_COLOR = "bottom_sheet_color"
         private const val KEY_CUSTOM_BOTTOM_SHEET_COLOR = "custom_bottom_sheet_color"

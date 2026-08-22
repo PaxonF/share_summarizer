@@ -10,13 +10,16 @@ import com.paxonf.sharesummarizer.viewmodel.SettingsViewModel
 fun AppNavigation(startDestination: String, settingsViewModel: SettingsViewModel) {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = startDestination) {
+        /* Onboarding disabled for now
         composable("onboarding") {
             OnboardingScreen {
+                settingsViewModel.saveHasCompletedOnboarding(true)
                 navController.navigate("home") {
                     popUpTo("onboarding") { inclusive = true }
                 }
             }
         }
+        */
         composable("home") {
             AppSettingsScreen(settingsViewModel = settingsViewModel)
         }

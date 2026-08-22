@@ -60,11 +60,8 @@ class MainActivity : ComponentActivity() {
             sumifAITheme(dynamicColor = true) {
                 val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
                 if (uiState.isReady) {
-                    val startDestination = if (uiState.hasCompletedOnboarding) {
-                        "home"
-                    } else {
-                        "onboarding"
-                    }
+                    // Start at home directly, onboarding is disabled for now
+                    val startDestination = "home"
                     AppNavigation(startDestination = startDestination, settingsViewModel = settingsViewModel)
                 }
             }

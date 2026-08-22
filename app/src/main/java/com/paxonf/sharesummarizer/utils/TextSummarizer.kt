@@ -33,7 +33,7 @@ class TextSummarizer(private val context: Context) {
             text: String,
             summaryLength: Int,
             apiKey: String,
-            modelId: String = "gemini-2.5-flash-lite",
+            modelId: String = "gemini-3.7-flash",
             summaryPrompt: String
     ): Flow<String> =
             flow {
@@ -151,7 +151,7 @@ class TextSummarizer(private val context: Context) {
     private fun makeAPIRequest(
             promptText: String,
             apiKey: String,
-            modelId: String = "gemini-2.5-flash-lite",
+            modelId: String = "gemini-3.7-flash",
             configInfo: String,
             summaryPrompt: String
     ): Flow<String> =
@@ -210,19 +210,47 @@ class TextSummarizer(private val context: Context) {
                     val source = response.body?.source()
                     while (source != null && !source.exhausted()) {
                         val line = source.readUtf8Line()
-                        if (line != null && line.trim().startsWith("\"text\":")) {
+                        if (line != null) {
+                            val trimmedLine = line.trim()
+                            // Handle potential SSE format or raw JSON objects
+                            val jsonContent = if (trimmedLine.startsWith("data:")) {
+                                trimmedLine.substringAfter("data:").trim()
+                            } else {
+                                trimmedLine
+                            }
+                            
+                            if (jsonContent.isEmpty() || jsonContent == "[" || jsonContent == "]" || jsonContent == ",") {
+                                continue
+                            }
+
                             try {
-                                val textContent =
-                                        line.trim()
-                                                .substringAfter("\"text\":")
-                                                .trim()
-                                                .removeSurrounding("\"")
-                                                .removeSuffix(",")
-                                                .replace("\\n", "\n")
-                                                .replace("\\\"", "\"")
-                                emit(textContent)
+                                val json = JSONObject(jsonContent)
+                                val text = json.optJSONArray("candidates")
+                                    ?.optJSONObject(0)
+                                    ?.optJSONObject("content")
+                                    ?.optJSONArray("parts")
+                                    ?.optJSONObject(0)
+                                    ?.optString("text")
+                                
+                                if (!text.isNullOrEmpty()) {
+                                    emit(text)
+                                }
                             } catch (e: Exception) {
-                                // Ignore malformed lines
+                                // Fallback: some models or versions might have different structures, 
+                                // or the line might be a partial chunk.
+                                // If the line contains "text": "...", try to extract it manually
+                                if (trimmedLine.contains("\"text\":")) {
+                                    val manualText = trimmedLine
+                                        .substringAfter("\"text\":")
+                                        .trim()
+                                        .removeSurrounding("\"")
+                                        .substringBefore("\"") // Get just the string content
+                                        .replace("\\n", "\n")
+                                        .replace("\\\"", "\"")
+                                    if (manualText.isNotEmpty()) {
+                                        emit(manualText)
+                                    }
+                                }
                             }
                         }
                     }
@@ -236,4 +264,56 @@ class TextSummarizer(private val context: Context) {
         val sentencesToInclude = (sentences.size * percentage).toInt().coerceAtLeast(1)
         return sentences.take(sentencesToInclude).joinToString(". ") + "."
     }
+
+    suspend fun getAvailableModels(apiKey: String): List<Pair<String, String>> =
+            withContext(Dispatchers.IO) {
+                if (apiKey.isBlank()) return@withContext emptyList()
+
+                val urlString = "https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey"
+                val request = Request.Builder().url(urlString).build()
+
+                try {
+                    client.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) return@withContext emptyList()
+
+                        val responseBody = response.body?.string() ?: return@withContext emptyList()
+                        val modelsArray = JSONObject(responseBody).optJSONArray("models") ?: return@withContext emptyList()
+
+                        val modelsList = mutableListOf<Pair<String, String>>()
+                        for (i in 0 until modelsArray.length()) {
+                            val modelObj = modelsArray.optJSONObject(i) ?: continue
+                            val name = modelObj.optString("name").removePrefix("models/")
+                            
+                            // Only include gemini models that support generateContent
+                            if (name.startsWith("gemini")) {
+                                val supportedMethods = modelObj.optJSONArray("supportedGenerationMethods")
+                                var supportsGenerateContent = false
+                                if (supportedMethods != null) {
+                                    for (j in 0 until supportedMethods.length()) {
+                                        if (supportedMethods.optString(j) == "generateContent") {
+                                            supportsGenerateContent = true
+                                            break
+                                        }
+                                    }
+                                }
+                                
+                                if (supportsGenerateContent) {
+                                    val displayName = modelObj.optString("displayName", name)
+                                    modelsList.add(name to displayName)
+                                }
+                            }
+                        }
+                        
+                        // Add the dynamic aliases as well
+                        modelsList.add(0, "gemini-3.7-flash" to "Gemini 3.7 Flash")
+                        modelsList.add(1, "gemini-3.5-flash-lite" to "Gemini 3.5 Flash Lite")
+                        modelsList.add(2, "gemini-3.1-pro-preview" to "Gemini 3.1 Pro Preview")
+                        
+                        return@withContext modelsList
+                    }
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                    return@withContext emptyList()
+                }
+            }
 }

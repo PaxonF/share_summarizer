@@ -31,12 +31,33 @@ class SettingsViewModel(private val appPreferences: AppPreferences, private val 
     val selectedModel: String
         get() = appPreferences.selectedModel
 
-    // Map of model IDs to display names
-    val availableModels =
+    // Flow of model IDs to display names, loaded from the API
+    private val _availableModels = MutableStateFlow<Map<String, String>>(
             mapOf(
-                    "gemini-1.5-flash" to "Gemini 1.5 Flash",
-                    "gemini-1.5-pro" to "Gemini 1.5 Pro",
+                    "gemini-3.7-flash" to "Gemini 3.7 Flash",
+                    "gemini-3.5-flash-lite" to "Gemini 3.5 Flash Lite",
+                    "gemini-3.1-pro-preview" to "Gemini 3.1 Pro Preview",
+                    "custom" to "Custom API String"
             )
+    )
+    val availableModels: StateFlow<Map<String, String>> = _availableModels.asStateFlow()
+
+    init {
+        fetchModels()
+    }
+
+    private fun fetchModels() {
+        // Restricted to the 3 official models requested
+        val modelsMap = mutableMapOf<String, String>()
+        modelsMap["gemini-3.7-flash"] = "Gemini 3.7 Flash"
+        modelsMap["gemini-3.5-flash-lite"] = "Gemini 3.5 Flash Lite"
+        modelsMap["gemini-3.1-pro-preview"] = "Gemini 3.1 Pro Preview"
+        modelsMap["custom"] = "Custom API String"
+        _availableModels.value = modelsMap
+    }
+
+    val customModelString: String
+        get() = appPreferences.customModelString
 
     val summaryPrompt: String
         get() = appPreferences.summaryPrompt.ifEmpty { "" }
@@ -69,6 +90,10 @@ class SettingsViewModel(private val appPreferences: AppPreferences, private val 
         appPreferences.selectedModel = modelId
     }
 
+    fun saveCustomModelString(modelString: String) {
+        appPreferences.customModelString = modelString
+    }
+
     fun saveSummaryPrompt(prompt: String) {
         appPreferences.summaryPrompt = prompt
     }
@@ -94,11 +119,17 @@ class SettingsViewModel(private val appPreferences: AppPreferences, private val 
             // Reset state for a new summary generation
             _previewSummaryUiState.value = SummaryUiState(isLoading = true, originalText = articleUrl)
 
+            val resolvedModelId = if (selectedModel == "custom" && customModelString.isNotBlank()) {
+                customModelString
+            } else {
+                selectedModel
+            }
+
             textSummarizer.summarize(
                 text = articleUrl,
                 summaryLength = summaryLength,
                 apiKey = apiKey,
-                modelId = selectedModel,
+                modelId = resolvedModelId,
                 summaryPrompt = summaryPrompt.ifEmpty { getDefaultPrompt() }
             )
             .onCompletion {

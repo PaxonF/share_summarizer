@@ -81,6 +81,7 @@ fun AppSettingsScreen(settingsViewModel: SettingsViewModel) {
                 mutableIntStateOf(settingsViewModel.summaryLength)
         }
         var selectedModel by remember { mutableStateOf(settingsViewModel.selectedModel) }
+        var customModelStringInput by remember { mutableStateOf(settingsViewModel.customModelString) }
         var summaryPromptInput by remember {
                 mutableStateOf(
                         settingsViewModel.summaryPrompt.ifEmpty {
@@ -127,10 +128,14 @@ fun AppSettingsScreen(settingsViewModel: SettingsViewModel) {
         var showApiKeyDialog by remember { mutableStateOf(false) }
         var showPreviewBottomSheet by remember { mutableStateOf(false) }
 
+        // Observe the available models from ViewModel
+        val availableModels by settingsViewModel.availableModels.collectAsState()
+
         // Track the initial values with mutable state to allow updates after saving
         var initialApiKey by remember { mutableStateOf(settingsViewModel.apiKey) }
         var initialSummaryLength by remember { mutableIntStateOf(settingsViewModel.summaryLength) }
         var initialSelectedModel by remember { mutableStateOf(settingsViewModel.selectedModel) }
+        var initialCustomModelString by remember { mutableStateOf(settingsViewModel.customModelString) }
         var initialSummaryPrompt by remember {
                 mutableStateOf(
                         settingsViewModel.summaryPrompt.ifEmpty {
@@ -173,6 +178,7 @@ fun AppSettingsScreen(settingsViewModel: SettingsViewModel) {
                         apiKeyInput,
                         summaryLengthSliderPosition,
                         selectedModel,
+                        customModelStringInput,
                         summaryPromptInput,
                         selectedColorOption,
                         customColor,
@@ -180,6 +186,7 @@ fun AppSettingsScreen(settingsViewModel: SettingsViewModel) {
                         initialApiKey,
                         initialSummaryLength,
                         initialSelectedModel,
+                        initialCustomModelString,
                         initialSummaryPrompt,
                         initialColorOption,
                         initialCustomColor,
@@ -188,6 +195,7 @@ fun AppSettingsScreen(settingsViewModel: SettingsViewModel) {
                         apiKeyInput != initialApiKey ||
                                 summaryLengthSliderPosition != initialSummaryLength ||
                                 selectedModel != initialSelectedModel ||
+                                customModelStringInput != initialCustomModelString ||
                                 summaryPromptInput != initialSummaryPrompt ||
                                 selectedColorOption != initialColorOption ||
                                 customColor != initialCustomColor ||
@@ -223,9 +231,11 @@ fun AppSettingsScreen(settingsViewModel: SettingsViewModel) {
         if (showModelSelectionDialog) {
                 ModelSelectionDialog(
                         initialSelectedModelId = selectedModel,
-                        availableModels = settingsViewModel.availableModels,
-                        onConfirm = { newModelId ->
+                        initialCustomModelString = customModelStringInput,
+                        availableModels = availableModels,
+                        onConfirm = { newModelId, newCustomString ->
                                 selectedModel = newModelId
+                                customModelStringInput = newCustomString
                                 showModelSelectionDialog = false
                         },
                         onDismiss = { showModelSelectionDialog = false }
@@ -398,9 +408,8 @@ fun AppSettingsScreen(settingsViewModel: SettingsViewModel) {
                                                         // AI Model Selection Card
                                                         ModelSelectionCard(
                                                                 selectedModel = selectedModel,
-                                                                availableModels =
-                                                                        settingsViewModel
-                                                                                .availableModels,
+                                                                customModelString = customModelStringInput,
+                                                                availableModels = availableModels,
                                                                 onEditClick = {
                                                                         showModelSelectionDialog =
                                                                                 true
@@ -512,6 +521,7 @@ fun AppSettingsScreen(settingsViewModel: SettingsViewModel) {
                                                 apiKeyInput = initialApiKey
                                                 summaryLengthSliderPosition = initialSummaryLength
                                                 selectedModel = initialSelectedModel
+                                                customModelStringInput = initialCustomModelString
                                                 summaryPromptInput = initialSummaryPrompt
                                                 selectedColorOption = initialColorOption
                                                 customColor = initialCustomColor
@@ -524,6 +534,7 @@ fun AppSettingsScreen(settingsViewModel: SettingsViewModel) {
                                                         summaryLengthSliderPosition
                                                 )
                                                 settingsViewModel.saveSelectedModel(selectedModel)
+                                                settingsViewModel.saveCustomModelString(customModelStringInput)
                                                 settingsViewModel.saveSummaryPrompt(
                                                         summaryPromptInput
                                                 )
@@ -542,6 +553,7 @@ fun AppSettingsScreen(settingsViewModel: SettingsViewModel) {
                                                 initialApiKey = apiKeyInput
                                                 initialSummaryLength = summaryLengthSliderPosition
                                                 initialSelectedModel = selectedModel
+                                                initialCustomModelString = customModelStringInput
                                                 initialSummaryPrompt = summaryPromptInput
                                                 initialColorOption = selectedColorOption
                                                 initialCustomColor = customColor
@@ -655,10 +667,15 @@ private fun ApiKeyCard(apiKey: String, onEditClick: () -> Unit) {
 @Composable
 private fun ModelSelectionCard(
         selectedModel: String,
+        customModelString: String,
         availableModels: Map<String, String>,
         onEditClick: () -> Unit
 ) {
-        val currentModelDisplayName = availableModels[selectedModel] ?: selectedModel
+        val currentModelDisplayName = if (selectedModel == "custom" && customModelString.isNotBlank()) {
+                "Custom: $customModelString"
+        } else {
+                availableModels[selectedModel] ?: selectedModel
+        }
 
         ElevatedCard(
                 modifier = Modifier.fillMaxWidth().clickable { onEditClick() },
@@ -975,54 +992,67 @@ private fun CustomColorPickerDialog(
 @Composable
 private fun ModelSelectionDialog(
         initialSelectedModelId: String,
+        initialCustomModelString: String,
         availableModels: Map<String, String>,
-        onConfirm: (String) -> Unit,
+        onConfirm: (String, String) -> Unit,
         onDismiss: () -> Unit
 ) {
         var tempSelectedModelId by remember { mutableStateOf(initialSelectedModelId) }
+        var tempCustomString by remember { mutableStateOf(initialCustomModelString) }
 
         AlertDialog(
                 onDismissRequest = onDismiss,
                 icon = { Icon(Icons.Filled.Tune, contentDescription = "Select Model") },
                 title = { Text("Select AI Model") },
                 text = {
-                        LazyColumn {
-                                items(availableModels.toList()) { (modelId, displayName) ->
-                                        Row(
-                                                modifier =
-                                                        Modifier.fillMaxWidth()
-                                                                .selectable(
-                                                                        selected =
-                                                                                (modelId ==
-                                                                                        tempSelectedModelId),
-                                                                        onClick = {
-                                                                                tempSelectedModelId =
-                                                                                        modelId
-                                                                        },
-                                                                        role =
-                                                                                androidx.compose.ui
-                                                                                        .semantics
-                                                                                        .Role
-                                                                                        .RadioButton
-                                                                )
-                                                                .padding(vertical = 12.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                                RadioButton(
-                                                        selected = (modelId == tempSelectedModelId),
-                                                        onClick = null // Click is handled by Row
-                                                )
-                                                Spacer(Modifier.width(16.dp))
-                                                Text(
-                                                        text = displayName,
-                                                        style = MaterialTheme.typography.bodyLarge
-                                                )
-                                        }
-                                }
+                        Column {
+                            LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
+                                    items(availableModels.toList()) { (modelId, displayName) ->
+                                            Row(
+                                                    modifier =
+                                                            Modifier.fillMaxWidth()
+                                                                    .selectable(
+                                                                            selected =
+                                                                                    (modelId ==
+                                                                                            tempSelectedModelId),
+                                                                            onClick = {
+                                                                                    tempSelectedModelId =
+                                                                                            modelId
+                                                                            },
+                                                                            role =
+                                                                                    androidx.compose.ui
+                                                                                            .semantics
+                                                                                            .Role
+                                                                                            .RadioButton
+                                                                    )
+                                                                    .padding(vertical = 12.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                    RadioButton(
+                                                            selected = (modelId == tempSelectedModelId),
+                                                            onClick = null // Click is handled by Row
+                                                    )
+                                                    Spacer(Modifier.width(16.dp))
+                                                    Text(
+                                                            text = displayName,
+                                                            style = MaterialTheme.typography.bodyLarge
+                                                    )
+                                            }
+                                    }
+                            }
+                            AnimatedVisibility(visible = tempSelectedModelId == "custom") {
+                                OutlinedTextField(
+                                    value = tempCustomString,
+                                    onValueChange = { tempCustomString = it },
+                                    label = { Text("Model String") },
+                                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                                    singleLine = true
+                                )
+                            }
                         }
                 },
                 confirmButton = {
-                        Button(onClick = { onConfirm(tempSelectedModelId) }) { Text("Set") }
+                        Button(onClick = { onConfirm(tempSelectedModelId, tempCustomString) }) { Text("Set") }
                 },
                 dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
         )
