@@ -33,7 +33,7 @@ class TextSummarizer(private val context: Context) {
             text: String,
             summaryLength: Int,
             apiKey: String,
-            modelId: String = "gemini-3.7-flash",
+            modelId: String = Constants.DEFAULT_MODEL_ID,
             summaryPrompt: String
     ): Flow<String> =
             flow {
@@ -151,7 +151,7 @@ class TextSummarizer(private val context: Context) {
     private fun makeAPIRequest(
             promptText: String,
             apiKey: String,
-            modelId: String = "gemini-3.7-flash",
+            modelId: String = Constants.DEFAULT_MODEL_ID,
             configInfo: String,
             summaryPrompt: String
     ): Flow<String> =
@@ -174,12 +174,9 @@ class TextSummarizer(private val context: Context) {
                 content.put("parts", org.json.JSONArray().put(contentPart))
                 requestBodyJson.put("contents", org.json.JSONArray().put(content))
 
-                // Add safety settings and generation config
+                // Add generation config (omit deprecated temperature/topP/topK for Gemini 3.6+/4 compatibility)
                 val generationConfig = JSONObject()
-                generationConfig.put("temperature", 0.2)
-                generationConfig.put("topP", 0.8)
-                generationConfig.put("topK", 40)
-                generationConfig.put("maxOutputTokens", 8192)
+                generationConfig.put("maxOutputTokens", 16384)
                 requestBodyJson.put("generationConfig", generationConfig)
 
                 val mediaType = "application/json; charset=utf-8".toMediaType()
@@ -225,15 +222,20 @@ class TextSummarizer(private val context: Context) {
 
                             try {
                                 val json = JSONObject(jsonContent)
-                                val text = json.optJSONArray("candidates")
+                                val parts = json.optJSONArray("candidates")
                                     ?.optJSONObject(0)
                                     ?.optJSONObject("content")
                                     ?.optJSONArray("parts")
-                                    ?.optJSONObject(0)
-                                    ?.optString("text")
-                                
-                                if (!text.isNullOrEmpty()) {
-                                    emit(text)
+
+                                if (parts != null) {
+                                    for (i in 0 until parts.length()) {
+                                        val part = parts.optJSONObject(i) ?: continue
+                                        if (part.optBoolean("thought", false)) continue
+                                        val text = part.optString("text")
+                                        if (text.isNotEmpty()) {
+                                            emit(text)
+                                        }
+                                    }
                                 }
                             } catch (e: Exception) {
                                 // Fallback: some models or versions might have different structures, 
@@ -304,12 +306,15 @@ class TextSummarizer(private val context: Context) {
                             }
                         }
                         
-                        // Add the dynamic aliases as well
-                        modelsList.add(0, "gemini-3.7-flash" to "Gemini 3.7 Flash")
-                        modelsList.add(1, "gemini-3.5-flash-lite" to "Gemini 3.5 Flash Lite")
-                        modelsList.add(2, "gemini-3.1-pro-preview" to "Gemini 3.1 Pro Preview")
-                        
-                        return@withContext modelsList
+                        // Prepend the curated latest models without duplicates
+                        val featuredModels =
+                                Constants.AVAILABLE_MODELS.entries
+                                        .filter { it.key != Constants.CUSTOM_MODEL_ID }
+                                        .map { it.key to it.value }
+                        val featuredIds = featuredModels.map { it.first }.toSet()
+                        val filteredApiModels = modelsList.filterNot { it.first in featuredIds }
+
+                        return@withContext featuredModels + filteredApiModels
                     }
                 } catch (e: Exception) {
                     e.printStackTrace()
