@@ -6,14 +6,14 @@ plugins {
 
 android {
     namespace = "com.paxonf.sharesummarizer"
-    compileSdk = 35 // Stable API level for current setup
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.paxonf.sharesummarizer"
         minSdk = 26 // Material 3 recommends API 21+, some features might need higher
-        targetSdk = 35
-        versionCode = 8
-        versionName = "1.8-alpha"
+        targetSdk = 36
+        versionCode = 9
+        versionName = "1.9-alpha"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
