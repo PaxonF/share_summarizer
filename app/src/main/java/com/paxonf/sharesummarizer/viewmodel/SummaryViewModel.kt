@@ -31,7 +31,7 @@ class SummaryViewModel(
         viewModelScope.launch {
             val summaryLength = appPreferences.summaryLength
             val apiKey = appPreferences.apiKey
-            val selectedModel = appPreferences.selectedModel
+            val selectedModel = appPreferences.resolvedModelId
             val summaryPrompt =
                     appPreferences.summaryPrompt.ifEmpty { Constants.DEFAULT_SUMMARY_PROMPT }
 

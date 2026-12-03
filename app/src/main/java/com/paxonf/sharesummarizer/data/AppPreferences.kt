@@ -3,6 +3,7 @@ package com.paxonf.sharesummarizer.data
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.paxonf.sharesummarizer.utils.Constants
 
 class AppPreferences(private val context: Context) {
 
@@ -19,12 +20,30 @@ class AppPreferences(private val context: Context) {
 
     var selectedModel: String
         get() {
-            val stored = preferences.getString(KEY_SELECTED_MODEL, "gemini-3.7-flash") ?: "gemini-3.7-flash"
+            val stored =
+                    preferences.getString(KEY_SELECTED_MODEL, Constants.DEFAULT_MODEL_ID)
+                            ?: Constants.DEFAULT_MODEL_ID
             // Migration and compatibility check
-            val compatibleModels = listOf("gemini-3.7-flash", "gemini-3.5-flash-lite", "gemini-3.1-pro-preview")
-            return if (stored in compatibleModels) stored else "gemini-3.7-flash"
+            val migrated =
+                    when (stored) {
+                        "gemini-3.7-flash" -> Constants.DEFAULT_MODEL_ID
+                        "gemini-3.1-pro-preview" -> "gemini-4-carbon"
+                        else -> stored
+                    }
+            return if (migrated in Constants.AVAILABLE_MODELS) migrated
+            else Constants.DEFAULT_MODEL_ID
         }
         set(value) = preferences.edit { putString(KEY_SELECTED_MODEL, value) }
+
+    val resolvedModelId: String
+        get() =
+                if (selectedModel == Constants.CUSTOM_MODEL_ID && customModelString.isNotBlank()) {
+                    customModelString.trim()
+                } else if (selectedModel == Constants.CUSTOM_MODEL_ID) {
+                    Constants.DEFAULT_MODEL_ID
+                } else {
+                    selectedModel
+                }
 
     var summaryPrompt: String
         get() = preferences.getString(KEY_SUMMARY_PROMPT, "") ?: ""

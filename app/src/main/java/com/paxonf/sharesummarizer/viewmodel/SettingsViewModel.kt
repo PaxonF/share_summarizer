@@ -31,15 +31,9 @@ class SettingsViewModel(private val appPreferences: AppPreferences, private val 
     val selectedModel: String
         get() = appPreferences.selectedModel
 
-    // Flow of model IDs to display names, loaded from the API
-    private val _availableModels = MutableStateFlow<Map<String, String>>(
-            mapOf(
-                    "gemini-3.7-flash" to "Gemini 3.7 Flash",
-                    "gemini-3.5-flash-lite" to "Gemini 3.5 Flash Lite",
-                    "gemini-3.1-pro-preview" to "Gemini 3.1 Pro Preview",
-                    "custom" to "Custom API String"
-            )
-    )
+    // Flow of model IDs to display names
+    private val _availableModels =
+            MutableStateFlow<Map<String, String>>(LinkedHashMap(Constants.AVAILABLE_MODELS))
     val availableModels: StateFlow<Map<String, String>> = _availableModels.asStateFlow()
 
     init {
@@ -47,13 +41,7 @@ class SettingsViewModel(private val appPreferences: AppPreferences, private val 
     }
 
     private fun fetchModels() {
-        // Restricted to the 3 official models requested
-        val modelsMap = mutableMapOf<String, String>()
-        modelsMap["gemini-3.7-flash"] = "Gemini 3.7 Flash"
-        modelsMap["gemini-3.5-flash-lite"] = "Gemini 3.5 Flash Lite"
-        modelsMap["gemini-3.1-pro-preview"] = "Gemini 3.1 Pro Preview"
-        modelsMap["custom"] = "Custom API String"
-        _availableModels.value = modelsMap
+        _availableModels.value = LinkedHashMap(Constants.AVAILABLE_MODELS)
     }
 
     val customModelString: String
@@ -119,11 +107,7 @@ class SettingsViewModel(private val appPreferences: AppPreferences, private val 
             // Reset state for a new summary generation
             _previewSummaryUiState.value = SummaryUiState(isLoading = true, originalText = articleUrl)
 
-            val resolvedModelId = if (selectedModel == "custom" && customModelString.isNotBlank()) {
-                customModelString
-            } else {
-                selectedModel
-            }
+            val resolvedModelId = appPreferences.resolvedModelId
 
             textSummarizer.summarize(
                 text = articleUrl,
