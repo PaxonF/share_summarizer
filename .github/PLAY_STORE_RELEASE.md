@@ -56,3 +56,15 @@ gh workflow run release.yml \
   -f version_name=1.9.0 \
   -f release_notes="Updated to latest Gemini models."
 ```
+
+### Option C: Promote / assign an existing `versionCode` to another track
+Google Play does not allow re-uploading a `.aab` with an already-used `versionCode`. To publish the exact same build to another track (e.g. `alpha` → `internal` or `alpha` → `production`), use [`.github/workflows/promote.yml`](workflows/promote.yml):
+
+```bash
+gh workflow run promote.yml \
+  -f version_code=9 \
+  -f track=internal \
+  -f status=completed \
+  -f release_name=1.9-alpha \
+  -f release_notes="Updated to latest Gemini 4 and Gemini 3.8 Flash models."
+```

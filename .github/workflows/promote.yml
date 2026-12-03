@@ -1,0 +1,141 @@
+name: Promote Release Track
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "Already-uploaded Google Play versionCode to assign/promote"
+        required: true
+        type: string
+      track:
+        description: "Target Google Play track"
+        required: true
+        type: choice
+        default: internal
+        options:
+          - internal
+          - alpha
+          - beta
+          - production
+      status:
+        description: "Release status"
+        required: true
+        type: choice
+        default: completed
+        options:
+          - completed
+          - draft
+      release_name:
+        description: "Optional release name (e.g. 1.9-alpha)"
+        required: false
+        type: string
+        default: ""
+      release_notes:
+        description: "Optional What's New notes (en-US, max 500 chars)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-promote-${{ inputs.track }}
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    name: Assign Version to Track
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate inputs and secrets
+        env:
+          HAS_PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          if [ "$HAS_PLAY_JSON" != "true" ]; then
+            echo "::error::Missing required GitHub Actions secret: PLAY_SERVICE_ACCOUNT_JSON"
+            exit 1
+          fi
+          if ! [[ "$VERSION_CODE" =~ ^[0-9]+$ ]]; then
+            echo "::error::version_code must be a positive integer, got: $VERSION_CODE"
+            exit 1
+          fi
+
+      - name: Install Google Auth & Requests
+        run: python3 -m pip install --quiet google-auth requests
+
+      - name: Assign existing versionCode to target track
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PACKAGE_NAME: com.paxonf.sharesummarizer
+          VERSION_CODE: ${{ inputs.version_code }}
+          TRACK: ${{ inputs.track }}
+          STATUS: ${{ inputs.status }}
+          RELEASE_NAME: ${{ inputs.release_name }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          import requests
+          from google.auth.transport.requests import Request
+          from google.oauth2 import service_account
+
+          sa_info = json.loads(os.environ["PLAY_SERVICE_ACCOUNT_JSON"])
+          creds = service_account.Credentials.from_service_account_info(
+              sa_info,
+              scopes=["https://www.googleapis.com/auth/androidpublisher"],
+          )
+          creds.refresh(Request())
+
+          package_name = os.environ["PACKAGE_NAME"]
+          version_code = os.environ["VERSION_CODE"]
+          track = os.environ["TRACK"]
+          status = os.environ["STATUS"]
+          release_name = os.environ.get("RELEASE_NAME", "").strip()
+          release_notes = os.environ.get("RELEASE_NOTES", "").strip()
+
+          base_url = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{package_name}"
+          headers = {
+              "Authorization": f"Bearer {creds.token}",
+              "Content-Type": "application/json",
+          }
+
+          def check(resp, step):
+              if not resp.ok:
+                  print(f"::error::{step} failed ({resp.status_code}): {resp.text}", file=sys.stderr)
+                  sys.exit(1)
+              return resp.json()
+
+          # 1. Start edit
+          edit = check(requests.post(f"{base_url}/edits", headers=headers, json={}), "Create edit")
+          edit_id = edit["id"]
+          print(f"Created Play Console edit: {edit_id}")
+
+          # 2. Update track with existing versionCode
+          release = {
+              "versionCodes": [version_code],
+              "status": status,
+          }
+          if release_name:
+              release["name"] = release_name
+          if release_notes:
+              release["releaseNotes"] = [{"language": "en-US", "text": release_notes[:500]}]
+
+          body = {"track": track, "releases": [release]}
+          updated = check(
+              requests.put(f"{base_url}/edits/{edit_id}/tracks/{track}", headers=headers, json=body),
+              f"Update track '{track}'",
+          )
+          print(f"Updated track '{track}': {json.dumps(updated)}")
+
+          # 3. Commit edit
+          committed = check(
+              requests.post(f"{base_url}/edits/{edit_id}:commit", headers=headers),
+              "Commit edit",
+          )
+          print(f"Committed edit {committed['id']} — versionCode {version_code} is now '{status}' on track '{track}'.")
+          PY
