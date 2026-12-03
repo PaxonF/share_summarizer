@@ -6,18 +6,39 @@ plugins {
 
 android {
     namespace = "com.paxonf.sharesummarizer"
-    compileSdk = 35 // Stable API level for current setup
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.paxonf.sharesummarizer"
         minSdk = 26 // Material 3 recommends API 21+, some features might need higher
-        targetSdk = 35
-        versionCode = 8
-        versionName = "1.8-alpha"
+        targetSdk = 36
+        versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 8
+        versionName = (project.findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.8-alpha"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    val keystoreFilePath = (project.findProperty("KEYSTORE_FILE") as String?)
+        ?: System.getenv("KEYSTORE_FILE")
+
+    signingConfigs {
+        if (!keystoreFilePath.isNullOrBlank()) {
+            val keystoreFile = file(keystoreFilePath)
+            if (!keystoreFile.exists()) {
+                throw GradleException("KEYSTORE_FILE points to a non-existent file: $keystoreFilePath")
+            }
+            create("release") {
+                storeFile = keystoreFile
+                storePassword = (project.findProperty("KEYSTORE_PASSWORD") as String?)
+                    ?: System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = (project.findProperty("KEY_ALIAS") as String?)
+                    ?: System.getenv("KEY_ALIAS")
+                keyPassword = (project.findProperty("KEY_PASSWORD") as String?)
+                    ?: System.getenv("KEY_PASSWORD")
+            }
         }
     }
 
@@ -28,6 +49,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (!keystoreFilePath.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
     compileOptions {
