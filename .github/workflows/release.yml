@@ -10,10 +10,10 @@ on:
         description: "Google Play release track"
         required: true
         type: choice
-        default: internal
+        default: alpha
         options:
-          - internal
           - alpha
+          - internal
           - beta
           - production
       status:
@@ -82,7 +82,7 @@ jobs:
           fi
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -97,7 +97,7 @@ jobs:
           INPUT_VERSION_NAME: ${{ inputs.version_name }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          track="${INPUT_TRACK:-internal}"
+          track="${INPUT_TRACK:-alpha}"
           status="${INPUT_STATUS:-completed}"
           dry_run="${INPUT_DRY_RUN:-false}"
           version_code="$INPUT_VERSION_CODE"
@@ -121,13 +121,13 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Decode upload keystore
         env:
@@ -172,7 +172,7 @@ jobs:
           fi
 
       - name: Upload AAB artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sumifai-release-aab-${{ steps.params.outputs.version_name || github.run_number }}
           path: app/build/outputs/bundle/release/app-release.aab
@@ -185,7 +185,7 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.paxonf.sharesummarizer
           releaseFiles: app/build/outputs/bundle/release/app-release.aab
-          track: ${{ steps.params.outputs.track }}
+          tracks: ${{ steps.params.outputs.track }}
           status: ${{ steps.params.outputs.status }}
           releaseName: ${{ steps.params.outputs.version_name }}
           whatsNewDirectory: ${{ steps.notes.outputs.dir }}

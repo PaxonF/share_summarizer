@@ -34,12 +34,12 @@ gh secret set PLAY_SERVICE_ACCOUNT_JSON < /path/to/play-service-account.json
 
 Remember that Google Play requires a **strictly increasing `versionCode`** for every upload. Bump `versionCode` (and `versionName`) in `app/build.gradle.kts`, or pass overrides when triggering manually.
 
-### Option A: Push a version tag (publishes to `internal` track)
+### Option A: Push a version tag (publishes to `alpha` / Closed testing - Alpha)
 ```bash
 git tag v1.9.0
 git push origin v1.9.0
 ```
-This builds a signed `.aab`, uploads it to the `internal` testing track, and creates a GitHub Release with auto-generated notes.
+This builds a signed `.aab`, uploads it to the `alpha` (*Closed testing - Alpha*) track, and creates a GitHub Release with auto-generated notes.
 
 ### Option B: Manual trigger (choose track, status, or dry-run)
 Run from the **GitHub → Actions → Release to Google Play → Run workflow** button or via CLI:
