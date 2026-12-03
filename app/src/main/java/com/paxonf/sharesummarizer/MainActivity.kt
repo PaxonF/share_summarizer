@@ -3,10 +3,10 @@ package com.paxonf.sharesummarizer
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
 
         appPreferences = AppPreferences(applicationContext)
 
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        enableEdgeToEdge()
 
         splashScreen.setKeepOnScreenCondition {
             !mainViewModel.uiState.value.isReady

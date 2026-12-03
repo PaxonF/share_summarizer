@@ -12,8 +12,8 @@ android {
         applicationId = "com.paxonf.sharesummarizer"
         minSdk = 26 // Material 3 recommends API 21+, some features might need higher
         targetSdk = 36
-        versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 8
-        versionName = (project.findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.8-alpha"
+        versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 9
+        versionName = (project.findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.9-alpha"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
